@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // GLOBAL HELPERS
+    // -------------------------------------------------------------------------
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // -------------------------------------------------------------------------
+    // DEFAULT DENY
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // USERS COLLECTION
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['email', 'role', 'createdAt', 'balance']) &&
+               data.email is string && data.email.size() <= 256 &&
+               data.role in ['user', 'admin'] &&
+               data.balance is number;
+      }
+
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().role == 'user';
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(incoming()) && (
+        // Prevent users from changing their own role
+        (incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'displayName', 'photoURL']) && incoming().role == existing().role) ||
+        isAdmin()
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // TRANSACTIONS / BUDGETS / INVESTMENTS / TRADES
+    // -------------------------------------------------------------------------
+    // Standard pattern for user-owned financial data
+    match /transactions/{id} {
+      function isValidTransaction(data) {
+        return data.userId == request.auth.uid &&
+               data.amount is number && 
+               data.type in ['income', 'expense'] &&
+               data.category is string && data.category.size() <= 64;
+      }
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isOwner(existing().userId) || isAdmin();
+      allow create: if isVerified() && isValidTransaction(incoming());
+      allow update: if isOwner(existing().userId) && isValidTransaction(incoming()) && 
+                    incoming().userId == existing().userId;
+      allow delete: if isOwner(existing().userId) || isAdmin();
+    }
+
+    match /budgets/{id} {
+      function isValidBudget(data) {
+        return data.userId == request.auth.uid && data.amount is number && data.category is string;
+      }
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isOwner(existing().userId) || isAdmin();
+      allow create: if isVerified() && isValidBudget(incoming());
+      allow update: if isOwner(existing().userId) && isValidBudget(incoming()) &&
+                    incoming().userId == existing().userId;
+      allow delete: if isOwner(existing().userId) || isAdmin();
+    }
+
+    match /investments/{id} {
+      function isValidInvestment(data) {
+        return data.userId == request.auth.uid && data.shares is number && data.symbol is string;
+      }
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isOwner(existing().userId) || isAdmin();
+      allow create: if isVerified() && isValidInvestment(incoming());
+      allow update: if isOwner(existing().userId) && isValidInvestment(incoming()) &&
+                    incoming().userId == existing().userId;
+      allow delete: if isOwner(existing().userId) || isAdmin();
+    }
+
+    match /trades/{id} {
+      function isValidTrade(data) {
+        return data.userId == request.auth.uid && data.quantity is number;
+      }
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isOwner(existing().userId) || isAdmin();
+      allow create: if isVerified() && isValidTrade(incoming());
+      allow update: if false; // Trades are immutable history
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // FORUM COLLECTION
+    // -------------------------------------------------------------------------
+    match /forum_posts/{postId} {
+      function isValidPost(data) {
+        return data.authorId == request.auth.uid &&
+               data.title is string && data.title.size() <= 200 &&
+               data.content is string && data.content.size() <= 5000;
+      }
+      allow read: if true;
+      allow create: if isVerified() && isValidPost(incoming());
+      allow update: if (isOwner(existing().authorId) && isValidPost(incoming())) ||
+                    (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['likes']));
+      allow delete: if isOwner(existing().authorId) || isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // BLOG COLLECTION
+    // -------------------------------------------------------------------------
+    match /blog/{articleId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    // -------------------------------------------------------------------------
+    // CHAT COLLECTION
+    // -------------------------------------------------------------------------
+    match /chat_messages/{messageId} {
+      allow read: if isSignedIn();
+      allow create: if isVerified() && incoming().senderId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
