@@ -3,19 +3,7 @@ import { PieChart, Plus, Target, AlertTriangle, TrendingUp, ArrowRight, Trash2 }
 import { useFirestore } from '../hooks/useFirestore';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-
-interface Budget {
-  id: string;
-  category: string;
-  amount: number;
-  period: string;
-}
-
-interface Transaction {
-  category: string;
-  amount: number;
-  type: string;
-}
+import { Budget, Transaction } from '../types';
 
 export default function Budgets() {
   const { data: budgets, add, remove } = useFirestore<Budget>('budgets');

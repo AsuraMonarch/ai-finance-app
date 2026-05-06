@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import AppLayout from './components/AppLayout';
 import Dashboard from './pages/Dashboard';
 import Transactions from './pages/Transactions';
@@ -35,10 +36,12 @@ export default function App() {
   };
 
   return (
-    <AuthProvider>
-      <AppLayout activeTab={activeTab} setActiveTab={setActiveTab}>
-        {renderContent()}
-      </AppLayout>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AppLayout activeTab={activeTab} setActiveTab={setActiveTab}>
+          {renderContent()}
+        </AppLayout>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

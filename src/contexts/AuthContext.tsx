@@ -9,17 +9,25 @@ import {
   User, 
   signInWithPopup, 
   GoogleAuthProvider, 
-  signOut 
+  signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+  sendPasswordResetEmail
 } from 'firebase/auth';
-import { auth, db, isFirebaseConfigured } from '../lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db, isFirebaseConfigured, handleFirestoreError, OperationType } from '../lib/firebase';
+import { doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   userProfile: any | null;
+  isAdmin: boolean;
   login: () => Promise<void>;
+  loginWithEmail: (email: string, pass: string) => Promise<void>;
+  registerWithEmail: (email: string, pass: string, name: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -30,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [userProfile, setUserProfile] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const isAdmin = userProfile?.role === 'admin';
+
   useEffect(() => {
     if (!isFirebaseConfigured) {
       setLoading(false);
@@ -39,15 +49,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
       if (user) {
+        const userRef = doc(db, 'users', user.uid);
         try {
           // Sync user profile
-          const userRef = doc(db, 'users', user.uid);
-          const userDoc = await getDoc(userRef);
+          const userDoc = await getDocFromServer(userRef);
           
           if (!userDoc.exists()) {
             const newProfile = {
               email: user.email,
-              displayName: user.displayName,
+              displayName: user.displayName || user.email?.split('@')[0] || 'Member',
               photoURL: user.photoURL,
               role: 'user',
               createdAt: new Date().toISOString(),
@@ -60,6 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (error) {
           console.error("Profile sync failed", error);
+          try {
+            handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+          } catch (err) {
+            // Error already logged by handleFirestoreError
+          }
         }
       } else {
         setUserProfile(null);
@@ -84,13 +99,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const loginWithEmail = async (email: string, pass: string) => {
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+      toast.success("Welcome back!");
+    } catch (error: any) {
+      toast.error(error.message || "Login failed");
+      throw error;
+    }
+  };
+
+  const registerWithEmail = async (email: string, pass: string, name: string) => {
+    try {
+      const res = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(res.user, { displayName: name });
+      toast.success("Account created successfully!");
+    } catch (error: any) {
+      toast.error(error.message || "Registration failed");
+      throw error;
+    }
+  };
+
+  const sendPasswordReset = async (email: string) => {
+    try {
+      await sendPasswordResetEmail(auth, email);
+      toast.success("Password reset email sent!");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to send reset email");
+      throw error;
+    }
+  };
+
   const logout = async () => {
     if (!isFirebaseConfigured) return;
     await signOut(auth);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, userProfile, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, userProfile, isAdmin, login, loginWithEmail, registerWithEmail, sendPasswordReset, logout }}>
       {children}
     </AuthContext.Provider>
   );

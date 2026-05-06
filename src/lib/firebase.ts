@@ -19,7 +19,7 @@ const firebaseApp = isFirebaseConfigured
   : null;
 
 export const auth = firebaseApp ? getAuth(firebaseApp) : ({} as any);
-export const db = firebaseApp ? getFirestore(firebaseApp) : ({} as any);
+export const db = firebaseApp ? getFirestore(firebaseApp, rawConfig.firestoreDatabaseId) : ({} as any);
 
 // Enable Offline Persistence
 if (firebaseApp && typeof window !== 'undefined') {
@@ -35,12 +35,18 @@ if (firebaseApp && typeof window !== 'undefined') {
 async function testConnection() {
   try {
     const configExists = Object.keys(rawConfig).length > 0 && rawConfig.apiKey;
-    if (!configExists) return;
+    if (!configExists) {
+      console.warn("Firebase config is missing or incomplete.");
+      return;
+    }
     
+    console.log("Testing Firebase connection...");
     await getDocFromServer(doc(db, 'test', 'connection'));
+    console.log("Firebase connection successful.");
   } catch (error) {
+    console.error("Firebase connection test failed:", error);
     if(error instanceof Error && error.message.includes('the client is offline')) {
-      console.error("Please check your Firebase configuration.");
+      console.error("Please check your Firebase configuration. The client is reporting as offline, which often indicates an invalid project ID, API key, or database ID.");
     }
   }
 }

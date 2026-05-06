@@ -9,7 +9,8 @@ service cloud.firestore {
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
-    function isAdmin() { return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function getUserData() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() { return isSignedIn() && getUserData().role == 'admin'; }
     function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
 
     // -------------------------------------------------------------------------
@@ -105,7 +106,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isVerified() && isValidPost(incoming());
       allow update: if (isOwner(existing().authorId) && isValidPost(incoming())) ||
-                    (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['likes']));
+                    (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'flagCount', 'isFlagged']));
       allow delete: if isOwner(existing().authorId) || isAdmin();
     }
 
@@ -124,6 +125,20 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isVerified() && incoming().senderId == request.auth.uid;
       allow update, delete: if false;
+    }
+
+    match /alerts/{id} {
+      function isValidAlert(data) {
+        return data.userId == request.auth.uid &&
+               data.type in ['budget', 'market', 'info'] &&
+               data.severity in ['low', 'medium', 'high'] &&
+               data.isRead is bool;
+      }
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isOwner(existing().userId) || isAdmin();
+      allow create: if isVerified() && isValidAlert(incoming());
+      allow update: if isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isOwner(existing().userId) || isAdmin();
     }
   }
 }

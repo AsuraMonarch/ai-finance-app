@@ -3,15 +3,7 @@ import { TrendingUp, Plus, Search, Trash2, PieChart, Info, DollarSign, Wallet } 
 import { useFirestore } from '../hooks/useFirestore';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-
-interface Investment {
-  id: string;
-  symbol: string;
-  name: string;
-  shares: number;
-  buyPrice: number;
-  date: string;
-}
+import { Investment } from '../types';
 
 export default function Investments() {
   const { data: investments, add, remove } = useFirestore<Investment>('investments');

@@ -1,1 +1,10 @@
-{}
+{
+  "projectId": "ai-studio-applet-webapp-4c40d",
+  "appId": "1:765576142561:web:0e13e404ae431d9987a1a0",
+  "apiKey": "AIzaSyBgKsx9JuBnfbGk8ra8FAFQhGGCFA1x55U",
+  "authDomain": "ai-studio-applet-webapp-4c40d.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-93c82bb4-8f40-413d-bc98-8e978699b983",
+  "storageBucket": "ai-studio-applet-webapp-4c40d.firebasestorage.app",
+  "messagingSenderId": "765576142561",
+  "measurementId": ""
+}
