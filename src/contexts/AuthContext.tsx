@@ -9,6 +9,7 @@ import {
   User, 
   signInWithPopup, 
   GoogleAuthProvider, 
+  GithubAuthProvider,
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -25,6 +26,7 @@ interface AuthContextType {
   userProfile: any | null;
   isAdmin: boolean;
   login: () => Promise<void>;
+  loginWithGithub: () => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
   registerWithEmail: (email: string, pass: string, name: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -99,6 +101,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const loginWithGithub = async () => {
+    if (!isFirebaseConfigured) {
+      toast.error("Firebase is not configured.");
+      return;
+    }
+    const provider = new GithubAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error: any) {
+      console.error("GitHub Login failed", error);
+      toast.error(`GitHub login failed: ${error.message || "Unknown error"}`);
+    }
+  };
+
   const loginWithEmail = async (email: string, pass: string) => {
     try {
       await signInWithEmailAndPassword(auth, email, pass);
@@ -136,7 +152,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, userProfile, isAdmin, login, loginWithEmail, registerWithEmail, sendPasswordReset, logout }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      loading, 
+      userProfile, 
+      isAdmin, 
+      login, 
+      loginWithGithub,
+      loginWithEmail, 
+      registerWithEmail, 
+      sendPasswordReset, 
+      logout 
+    }}>
       {children}
     </AuthContext.Provider>
   );
