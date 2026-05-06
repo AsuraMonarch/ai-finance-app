@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       toast.error(`GitHub login failed: ${error.message || "Unknown error"}`);
     }
   };
-
+  
   const loginWithEmail = async (email: string, pass: string) => {
     try {
       await signInWithEmailAndPassword(auth, email, pass);
